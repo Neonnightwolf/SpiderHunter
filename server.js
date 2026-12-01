@@ -20,7 +20,8 @@ const mimeTypes = {
   '.svg': 'image/svg+xml'
 };
 const rooms = new Map();
-const waveSizes = [5, 8, 1];
+const waveSizes = [5, 3, 1];
+const waveDuration = 90;
 
 function send(socket, message) {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
@@ -73,7 +74,7 @@ function startRoom(room) {
   room.started = true;
   room.seed = crypto.randomInt(1, 2147483647);
   room.wave = 1;
-  room.time = 60;
+  room.time = waveDuration;
   room.score = 0;
   room.kills = 0;
   spawnWave(room);
@@ -87,9 +88,9 @@ function tickRoom(room) {
   for (const spider of room.spiders) {
     if (spider.type === 'boss') {
       const phase2 = spider.hp <= 4;
-      spider.x = 0.5 + Math.sin(Date.now() * (phase2 ? 0.0022 : 0.0013) + spider.phase) * (phase2 ? 0.39 : 0.3);
-      spider.y = 0.56 + Math.sin(Date.now() * (phase2 ? 0.004 : 0.003) + spider.phase) * (phase2 ? 0.22 : 0.15);
-      spider.z = 0.1 + Math.sin(Date.now() * (phase2 ? 0.003 : 0.0021) + spider.phase) * (phase2 ? 0.6 : 0.46);
+      spider.x = 0.5 + Math.sin(Date.now() * (phase2 ? 0.0012 : 0.00075) + spider.phase) * (phase2 ? 0.31 : 0.24);
+      spider.y = 0.56 + Math.sin(Date.now() * (phase2 ? 0.0022 : 0.0017) + spider.phase) * (phase2 ? 0.17 : 0.12);
+      spider.z = 0.1 + Math.sin(Date.now() * (phase2 ? 0.0017 : 0.0012) + spider.phase) * (phase2 ? 0.42 : 0.32);
     } else {
       spider.x += spider.dir * spider.speed * 0.1;
       spider.y = 0.3 + ((spider.id.length + Math.floor(room.time * 10)) % 4) * 0.11;
@@ -106,7 +107,7 @@ function tickRoom(room) {
       return broadcast(room, { type: 'game-over', won: true, score: room.score });
     }
     room.wave += 1;
-    room.time = 60;
+    room.time = waveDuration;
     spawnWave(room);
     broadcast(room, { type: 'wave-start', wave: room.wave });
   }
@@ -173,7 +174,7 @@ serverSocket.on('connection', socket => {
       const shotX = Math.max(0, Math.min(1, Number(message.x) || 0));
       const shotY = Math.max(0, Math.min(1, Number(message.y) || 0));
       let target = null;
-      let bestDistance = 0.14;
+      let bestDistance = 0.065;
       for (const spider of room.spiders) {
         const distance = Math.hypot(spider.x - shotX, spider.y - shotY);
         if (distance < bestDistance) { bestDistance = distance; target = spider; }
