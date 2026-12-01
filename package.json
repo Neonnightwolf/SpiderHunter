@@ -1,0 +1,12 @@
+{
+  "name": "spider-yard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Spider Yard arcade game",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
