@@ -20,7 +20,7 @@ const mimeTypes = {
   '.svg': 'image/svg+xml'
 };
 const rooms = new Map();
-const waveSizes = [5, 3, 1];
+const waveSizes = [8, 3, 1];
 const waveDuration = 90;
 
 function send(socket, message) {
@@ -49,15 +49,16 @@ function spawnWave(room) {
     const maxHp = boss ? 8 : type === 'armored' ? 2 : 1;
     return {
       id: `${room.wave}-${room.seed}-${index}`,
-      x: boss ? 0.5 : index % 2 ? 0.12 : 0.88,
-      y: boss ? 0.56 : 0.28 + (index % 4) * 0.12,
-      z: boss ? 0.1 : (index % 3) * 0.22,
-      dir: index % 2 ? 1 : -1,
+      x: boss ? 0.5 : 0.2 + (index % 4) * 0.2,
+      y: boss ? 0.56 : 0.04 - index * 0.015,
+      z: boss ? 0.1 : 0,
+      spawnOrder: index,
+      attacked: false,
       type,
       hp: maxHp,
       maxHp,
       phase: index * 1.7 + room.seed % 100,
-      speed: type === 'runner' ? 0.12 : 0.07
+      speed: type === 'runner' ? 0.14 : 0.1
     };
   });
 }
@@ -66,7 +67,7 @@ function snapshot(room) {
   return {
     type: 'state', wave: room.wave, time: Math.max(0, Math.ceil(room.time)),
     score: room.score, kills: room.kills,
-    spiders: room.spiders.map(({ id, x, y, z, type, hp, maxHp }) => ({ id, x, y, z, type, hp, maxHp }))
+    spiders: room.spiders.map(({ id, x, y, z, type, hp, maxHp, spawnOrder, attacked }) => ({ id, x, y, z, type, hp, maxHp, spawnOrder, attacked }))
   };
 }
 
@@ -91,12 +92,16 @@ function tickRoom(room) {
       spider.x = 0.5 + Math.sin(Date.now() * (phase2 ? 0.0012 : 0.00075) + spider.phase) * (phase2 ? 0.31 : 0.24);
       spider.y = 0.56 + Math.sin(Date.now() * (phase2 ? 0.0022 : 0.0017) + spider.phase) * (phase2 ? 0.17 : 0.12);
       spider.z = 0.1 + Math.sin(Date.now() * (phase2 ? 0.0017 : 0.0012) + spider.phase) * (phase2 ? 0.42 : 0.32);
-    } else {
-      spider.x += spider.dir * spider.speed * 0.1;
-      spider.y = 0.3 + ((spider.id.length + Math.floor(room.time * 10)) % 4) * 0.11;
+    } else if (!spider.attacked) {
+      spider.y = Math.min(0.96, spider.y + spider.speed * 0.1);
+      spider.z = Math.min(0.9, spider.y * 0.95);
     }
   }
-  room.spiders = room.spiders.filter(spider => spider.type === 'boss' || (spider.x > -0.08 && spider.x < 1.08));
+  const attacker = room.spiders.filter(spider => spider.type !== 'boss' && !spider.attacked).sort((a, b) => a.spawnOrder - b.spawnOrder)[0];
+  if (attacker && attacker.y >= 0.88) {
+    attacker.attacked = true;
+    broadcast(room, { type: 'spider-attack', spiderId: attacker.id, damage: 1 });
+  }
   if (room.time <= 0) {
     room.started = false;
     return broadcast(room, { type: 'game-over', won: false, score: room.score });
