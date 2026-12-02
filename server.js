@@ -58,7 +58,7 @@ function spawnWave(room) {
       hp: maxHp,
       maxHp,
       phase: index * 1.7 + room.seed % 100,
-      speed: (type === 'runner' ? 0.14 : 0.1) * (room.wave === 2 ? 1.35 : 1)
+      speed: (type === 'runner' ? 0.2 : 0.15) * (room.wave === 2 ? 1.35 : 1)
     };
   });
 }
@@ -94,6 +94,8 @@ function tickRoom(room) {
       spider.z = 0.1 + Math.sin(Date.now() * (phase2 ? 0.0017 : 0.0012) + spider.phase) * (phase2 ? 0.42 : 0.32);
     } else if (!spider.attacked) {
       spider.y = Math.min(0.96, spider.y + spider.speed * 0.1);
+      const laneX = 0.2 + (spider.spawnOrder % 4) * 0.2;
+      spider.x = Math.max(0.08, Math.min(0.92, laneX + Math.sin((spider.y - 0.04) * Math.PI * 6 + spider.phase) * 0.16));
       spider.z = Math.min(0.9, spider.y * 0.95);
     }
   }
