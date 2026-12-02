@@ -45,7 +45,7 @@ function spawnWave(room) {
   const count = waveSizes[room.wave - 1];
   room.spiders = Array.from({ length: count }, (_, index) => {
     const boss = room.wave === 3;
-    const type = boss ? 'boss' : index % 5 === 0 ? 'armored' : index % 3 === 0 ? 'runner' : 'normal';
+    const type = boss ? 'boss' : room.wave === 2 ? (index % 3 === 0 ? 'armored' : index % 2 === 0 ? 'runner' : 'normal') : index % 5 === 0 ? 'armored' : index % 3 === 0 ? 'runner' : 'normal';
     const maxHp = boss ? 8 : room.wave === 2 ? 2 : type === 'armored' ? 2 : 1;
     return {
       id: `${room.wave}-${room.seed}-${index}`,
