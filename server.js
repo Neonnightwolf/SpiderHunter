@@ -20,7 +20,7 @@ const mimeTypes = {
   '.svg': 'image/svg+xml'
 };
 const rooms = new Map();
-const waveSizes = [8, 3, 1];
+const waveSizes = [8, 8, 1];
 const waveDuration = 90;
 
 function send(socket, message) {
@@ -46,7 +46,7 @@ function spawnWave(room) {
   room.spiders = Array.from({ length: count }, (_, index) => {
     const boss = room.wave === 3;
     const type = boss ? 'boss' : index % 5 === 0 ? 'armored' : index % 3 === 0 ? 'runner' : 'normal';
-    const maxHp = boss ? 8 : type === 'armored' ? 2 : 1;
+    const maxHp = boss ? 8 : room.wave === 2 ? 2 : type === 'armored' ? 2 : 1;
     return {
       id: `${room.wave}-${room.seed}-${index}`,
       x: boss ? 0.5 : 0.2 + (index % 4) * 0.2,
@@ -58,7 +58,7 @@ function spawnWave(room) {
       hp: maxHp,
       maxHp,
       phase: index * 1.7 + room.seed % 100,
-      speed: type === 'runner' ? 0.14 : 0.1
+      speed: (type === 'runner' ? 0.14 : 0.1) * (room.wave === 2 ? 1.35 : 1)
     };
   });
 }
@@ -98,7 +98,7 @@ function tickRoom(room) {
     }
   }
   const attacker = room.spiders.filter(spider => spider.type !== 'boss' && !spider.attacked).sort((a, b) => a.spawnOrder - b.spawnOrder)[0];
-  if (attacker && attacker.y >= 0.88) {
+  if (attacker && attacker.y >= (room.wave === 2 ? 0.82 : 0.88)) {
     attacker.attacked = true;
     broadcast(room, { type: 'spider-attack', spiderId: attacker.id, damage: 1 });
   }
