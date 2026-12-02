@@ -58,7 +58,7 @@ function spawnWave(room) {
       hp: maxHp,
       maxHp,
       phase: index * 1.7 + room.seed % 100,
-      speed: (type === 'runner' ? 0.2 : 0.15) * (room.wave === 2 ? 1.35 : 1)
+      speed: (type === 'runner' ? 0.16 : 0.12) * (room.wave === 2 ? 1.25 : 1)
     };
   });
 }
@@ -100,7 +100,7 @@ function tickRoom(room) {
     }
   }
   const attacker = room.spiders.filter(spider => spider.type !== 'boss' && !spider.attacked).sort((a, b) => a.spawnOrder - b.spawnOrder)[0];
-  if (attacker && attacker.y >= (room.wave === 2 ? 0.82 : 0.88)) {
+  if (attacker && attacker.y >= (room.wave === 2 ? 0.86 : 0.9)) {
     attacker.attacked = true;
     broadcast(room, { type: 'spider-attack', spiderId: attacker.id, damage: 1 });
   }
