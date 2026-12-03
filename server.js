@@ -54,6 +54,7 @@ function spawnWave(room) {
       z: boss ? 0.1 : 0,
       spawnOrder: index,
       attacked: false,
+      nextAttackAt: 0,
       type,
       hp: maxHp,
       maxHp,
@@ -92,16 +93,20 @@ function tickRoom(room) {
       spider.x = 0.5 + Math.sin(Date.now() * (phase2 ? 0.0012 : 0.00075) + spider.phase) * (phase2 ? 0.31 : 0.24);
       spider.y = 0.56 + Math.sin(Date.now() * (phase2 ? 0.0022 : 0.0017) + spider.phase) * (phase2 ? 0.17 : 0.12);
       spider.z = 0.1 + Math.sin(Date.now() * (phase2 ? 0.0017 : 0.0012) + spider.phase) * (phase2 ? 0.42 : 0.32);
-    } else if (!spider.attacked) {
+    } else if (!spider.attacked || Date.now() >= spider.nextAttackAt) {
       spider.y = Math.min(0.96, spider.y + spider.speed * 0.1);
       const laneX = 0.2 + (spider.spawnOrder % 4) * 0.2;
-      spider.x = Math.max(0.08, Math.min(0.92, laneX + Math.sin((spider.y - 0.04) * Math.PI * 6 + spider.phase) * 0.13 + Math.sin((spider.y - 0.04) * Math.PI * 3.2 + spider.phase * 1.7) * 0.045));
+      const targetX = room.playerX ?? 0.5;
+      const followOffset = (laneX - 0.5) * 0.35;
+      const organicX = Math.sin((spider.y - 0.04) * Math.PI * 6 + spider.phase) * 0.13 + Math.sin((spider.y - 0.04) * Math.PI * 3.2 + spider.phase * 1.7) * 0.045;
+      spider.x = Math.max(0.08, Math.min(0.92, targetX + followOffset + organicX));
       spider.z = Math.min(0.9, spider.y * 0.95);
     }
   }
-  const attacker = room.spiders.filter(spider => spider.type !== 'boss' && !spider.attacked).sort((a, b) => a.spawnOrder - b.spawnOrder)[0];
+  const attacker = room.spiders.filter(spider => spider.type !== 'boss' && (!spider.attacked || Date.now() >= spider.nextAttackAt)).sort((a, b) => a.spawnOrder - b.spawnOrder)[0];
   if (attacker && attacker.y >= 0.88) {
     attacker.attacked = true;
+    attacker.nextAttackAt = Date.now() + 2000;
     broadcast(room, { type: 'spider-attack', spiderId: attacker.id, damage: 1 });
   }
   if (room.time <= 0) {
@@ -160,7 +165,7 @@ serverSocket.on('connection', socket => {
       const code = message.type === 'create-room' ? makeRoomCode() : String(message.room || '').trim().toUpperCase();
       let room = rooms.get(code);
       if (message.type === 'join-room' && !room) return send(socket, { type: 'error', message: 'Room not found.' });
-      if (!room) { room = { code, players: [], started: false, score: 0, kills: 0 }; rooms.set(code, room); }
+      if (!room) { room = { code, players: [], started: false, score: 0, kills: 0, playerX: 0.5 }; rooms.set(code, room); }
       if (room.players.length >= 2) return send(socket, { type: 'error', message: 'Room is full.' });
       player = { id: crypto.randomUUID(), socket, name: String(message.name || `Hunter ${room.players.length + 1}`).slice(0, 24) };
       room.players.push(player);
@@ -201,6 +206,12 @@ serverSocket.on('connection', socket => {
       }
       broadcast(room, { type: 'player-shot', playerId: player.id, name: player.name, x: shotX, y: shotY, hit: Boolean(target), killed, points });
       broadcast(room, snapshot(room));
+    } else if (message.type === 'position') {
+      const positionX = Number(message.x);
+      if (Number.isFinite(positionX)) {
+        room.playerX = Math.max(0.18, Math.min(0.82, positionX));
+        broadcast(room, { type: 'player-position', x: room.playerX });
+      }
     } else if (message.type === 'leave') socket.close();
   });
 
