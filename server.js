@@ -214,12 +214,13 @@ serverSocket.on('connection', socket => {
       }
     } else if (message.type === 'repel') {
       const now = Date.now();
+      const graceMs = room.wave === 1 ? 8000 : 2000;
       room.spiders.forEach(spider => {
         if (spider.type !== 'boss') {
           spider.y = Math.max(0.04, spider.y - 0.16);
           spider.z = Math.min(0.9, spider.y * 0.95);
           spider.attacked = false;
-          spider.nextAttackAt = now + 2000;
+          spider.nextAttackAt = now + graceMs;
         }
       });
       broadcast(room, { type: 'repel-spiders' });
