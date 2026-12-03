@@ -212,6 +212,18 @@ serverSocket.on('connection', socket => {
         room.playerX = Math.max(0.18, Math.min(0.82, positionX));
         broadcast(room, { type: 'player-position', x: room.playerX });
       }
+    } else if (message.type === 'repel') {
+      const now = Date.now();
+      room.spiders.forEach(spider => {
+        if (spider.type !== 'boss') {
+          spider.y = Math.max(0.04, spider.y - 0.16);
+          spider.z = Math.min(0.9, spider.y * 0.95);
+          spider.attacked = false;
+          spider.nextAttackAt = now + 2000;
+        }
+      });
+      broadcast(room, { type: 'repel-spiders' });
+      broadcast(room, snapshot(room));
     } else if (message.type === 'leave') socket.close();
   });
 
