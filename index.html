@@ -100,7 +100,8 @@ setInterval(()=>{if(socket&&socket.readyState===WebSocket.OPEN&&!socket._stateLi
 setInterval(()=>updateExplosions(.016),16);
 setInterval(()=>{if(socket&&socket.readyState===WebSocket.OPEN&&!socket._explosionListener){socket._explosionListener=true;socket.addEventListener('message',event=>{const networkMessage=JSON.parse(event.data);if(networkMessage.type==='player-shot'&&networkMessage.killed){createExplosion(new THREE.Vector3((networkMessage.x-.5)*20,networkMessage.y*5-.45,-3));splatSound();playExplosionSound()}})}},100);
 setInterval(()=>animateSpiderLegs(performance.now()),16);
-updateHud();init();
+function addBackgroundScenery(){const rockMat=mat(0x68716a),trunkMat=mat(0x4b342a),leafMats=[mat(0x234c3a),mat(0x2d6246),mat(0x397052)];for(let i=0;i<14;i++){const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.25+Math.random()*.5,0),rockMat.clone());rock.position.set((Math.random()<.5?-1:1)*(5.5+Math.random()*5),.12,-6.5-Math.random()*5);rock.rotation.set(Math.random(),Math.random(),Math.random());rock.scale.y=.55;rock.castShadow=true;scene.add(rock)}for(let i=0;i<8;i++){const side=i%2?-1:1,tree=new THREE.Group(),x=side*(6.2+Math.floor(i/2)*1.35+Math.random()*.7);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.27,2.4,6),trunkMat.clone());trunk.position.y=1.1;trunk.castShadow=true;tree.add(trunk);for(let layer=0;layer<3;layer++){const crown=new THREE.Mesh(new THREE.ConeGeometry(1.25-layer*.2,1.35,7),leafMats[(i+layer)%leafMats.length].clone());crown.position.y=2.15+layer*.65;crown.castShadow=true;tree.add(crown)}tree.position.set(x,-.05,-8.5-(i%4)*1.1);tree.rotation.y=Math.random()*.5;tree.scale.setScalar(.85+Math.random()*.3);scene.add(tree)}}
+updateHud();init();addBackgroundScenery();
 </script>
 </body>
 </html>
