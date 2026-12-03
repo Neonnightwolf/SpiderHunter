@@ -195,7 +195,7 @@ serverSocket.on('connection', socket => {
       let points = 0;
       let killed = false;
       if (target) {
-        target.hp -= 1;
+        target.hp -= message.piercing ? 2 : 1;
         if (target.hp <= 0) {
           room.spiders = room.spiders.filter(spider => spider !== target);
           room.kills += 1;
@@ -217,7 +217,7 @@ serverSocket.on('connection', socket => {
       const graceMs = room.wave === 1 ? 90000 : 2000;
       room.spiders.forEach(spider => {
         if (spider.type !== 'boss') {
-          spider.y = Math.max(0.04, spider.y - 0.16);
+          spider.y = Math.max(0.04, spider.y - 0.3);
           spider.z = Math.min(0.9, spider.y * 0.95);
           spider.attacked = false;
           spider.nextAttackAt = now + graceMs;
