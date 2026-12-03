@@ -214,7 +214,7 @@ serverSocket.on('connection', socket => {
       }
     } else if (message.type === 'repel') {
       const now = Date.now();
-      const graceMs = room.wave === 1 ? 20000 : 2000;
+      const graceMs = room.wave === 1 ? 45000 : 2000;
       room.spiders.forEach(spider => {
         if (spider.type !== 'boss') {
           spider.y = Math.max(0.04, spider.y - 0.16);
