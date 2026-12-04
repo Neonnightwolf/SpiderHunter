@@ -230,12 +230,14 @@ serverSocket.on('connection', socket => {
     } else if (message.type === 'shot') {
       const shotX = Math.max(0, Math.min(1, Number(message.x) || 0));
       const shotY = Math.max(0, Math.min(1, Number(message.y) || 0));
-      let target = null;
-      let bestDistance = 0.16;
-      for (const spider of room.spiders) {
-        const screenY = spider.type === 'boss' ? 0.45 : 0.24 + spider.y * 0.72;
-        const distance = Math.hypot(spider.x - shotX, screenY - shotY);
-        if (distance < bestDistance) { bestDistance = distance; target = spider; }
+      let target = room.spiders.find(spider => spider.id === String(message.targetId || '')) || null;
+      if (!target) {
+        let bestDistance = 0.16;
+        for (const spider of room.spiders) {
+          const screenY = spider.type === 'boss' ? 0.45 : 0.24 + spider.y * 0.72;
+          const distance = Math.hypot(spider.x - shotX, screenY - shotY);
+          if (distance < bestDistance) { bestDistance = distance; target = spider; }
+        }
       }
       let points = 0;
       let killed = false;
