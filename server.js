@@ -99,14 +99,13 @@ function startRoom(room) {
   room.started = true;
   room.players.forEach(player => { player.ready = false; });
   room.defeated = new Set();
-  room.startAt = Date.now() + 1200;
   room.seed = crypto.randomInt(1, 2147483647);
   room.wave = 1;
   room.time = waveDuration;
   room.score = 0;
   room.kills = 0;
   spawnWave(room);
-  broadcast(room, { type: 'game-start', seed: room.seed, startAt: room.startAt, ...roomInfo(room) });
+  broadcast(room, { type: 'game-start', seed: room.seed, ...roomInfo(room) });
   releaseQueuedSpiders(room, Date.now());
   broadcast(room, snapshot(room));
 }
