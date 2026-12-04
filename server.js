@@ -43,6 +43,19 @@ function roomInfo(room) {
   return { room: room.code, players: room.players.length, maxPlayers: 2, started: room.started };
 }
 
+function lobbyInfo(room) {
+  return { ...roomInfo(room), ready: room.players.map(player => ({ id: player.id, name: player.name, ready: Boolean(player.ready) })) };
+}
+
+function queueRoomStart(room) {
+  if (room.started || room.countdownTimer || room.players.length < 2 || !room.players.every(player => player.ready)) return;
+  broadcast(room, { type: 'countdown', seconds: 3, ...lobbyInfo(room) });
+  room.countdownTimer = setTimeout(() => {
+    room.countdownTimer = null;
+    if (room.players.length === 2 && room.players.every(player => player.ready) && !room.started) startRoom(room);
+  }, 3000);
+}
+
 function spawnWave(room) {
   const count = waveSizes[room.wave - 1];
   room.spiders = [];
@@ -84,6 +97,7 @@ function snapshot(room) {
 
 function startRoom(room) {
   room.started = true;
+  room.players.forEach(player => { player.ready = false; });
   room.defeated = new Set();
   room.seed = crypto.randomInt(1, 2147483647);
   room.wave = 1;
@@ -186,8 +200,7 @@ serverSocket.on('connection', socket => {
       socket.room = room;
       socket.player = player;
       send(socket, { type: 'room-joined', playerId: player.id, ...roomInfo(room) });
-      broadcast(room, { type: 'lobby-update', ...roomInfo(room) });
-      if (room.players.length === 2) startRoom(room);
+      broadcast(room, { type: 'lobby-update', ...lobbyInfo(room) });
       return;
     }
 
@@ -206,7 +219,8 @@ serverSocket.on('connection', socket => {
       }
     } else if (message.type === 'ready') {
       player.ready = Boolean(message.ready);
-      broadcast(room, { type: 'lobby-update', ...roomInfo(room), ready: room.players.map(p => ({ name: p.name, ready: Boolean(p.ready) })) });
+      broadcast(room, { type: 'lobby-update', ...lobbyInfo(room) });
+      queueRoomStart(room);
     } else if (message.type === 'shot') {
       const shotX = Math.max(0, Math.min(1, Number(message.x) || 0));
       const shotY = Math.max(0, Math.min(1, Number(message.y) || 0));
@@ -256,9 +270,10 @@ serverSocket.on('connection', socket => {
   socket.on('close', () => {
     const room = socket.room;
     if (!room || !player) return;
+    if (room.countdownTimer) { clearTimeout(room.countdownTimer); room.countdownTimer = null; }
     room.players = room.players.filter(item => item !== player);
     room.started = false;
-    broadcast(room, { type: 'player-left', name: player.name, ...roomInfo(room) });
+    broadcast(room, { type: 'player-left', name: player.name, ...lobbyInfo(room) });
     if (!room.players.length) rooms.delete(room.code);
   });
 });
