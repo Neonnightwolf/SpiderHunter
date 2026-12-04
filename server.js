@@ -200,7 +200,8 @@ serverSocket.on('connection', socket => {
       socket.room = room;
       socket.player = player;
       send(socket, { type: 'room-joined', playerId: player.id, ...roomInfo(room) });
-      broadcast(room, { type: 'lobby-update', ...lobbyInfo(room) });
+      send(socket, { type: 'lobby-update', ...lobbyInfo(room) });
+      broadcast(room, { type: 'lobby-update', ...lobbyInfo(room) }, socket);
       return;
     }
 
@@ -210,6 +211,8 @@ serverSocket.on('connection', socket => {
       if (room.players.length < 2) return send(socket, { type: 'error', message: 'Waiting for another hunter.' });
       if (!room.started) startRoom(room);
       else send(socket, { type: 'error', message: 'The other hunter is still playing.' });
+    } else if (message.type === 'room-status') {
+      send(socket, { type: 'lobby-update', ...lobbyInfo(room) });
     } else if (message.type === 'defeated') {
       room.defeated ??= new Set();
       room.defeated.add(player.id);
