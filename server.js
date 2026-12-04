@@ -22,6 +22,8 @@ const mimeTypes = {
 const rooms = new Map();
 const waveSizes = [20, 8, 1];
 const waveDuration = 90;
+const maxActiveSpiders = 6;
+const spiderSpawnInterval = 850;
 
 function send(socket, message) {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
@@ -43,7 +45,8 @@ function roomInfo(room) {
 
 function spawnWave(room) {
   const count = waveSizes[room.wave - 1];
-  room.spiders = Array.from({ length: count }, (_, index) => {
+  room.spiders = [];
+  room.spawnQueue = Array.from({ length: count }, (_, index) => {
     const boss = room.wave === 3;
     const type = boss ? 'boss' : room.wave === 2 ? (index % 3 === 0 ? 'armored' : index % 2 === 0 ? 'runner' : 'normal') : index % 5 === 0 ? 'armored' : index % 3 === 0 ? 'runner' : 'normal';
     const maxHp = boss ? 8 : type === 'armored' ? 2 : 1;
@@ -62,6 +65,13 @@ function spawnWave(room) {
       speed: (type === 'runner' ? 0.16 : 0.12) * (room.wave === 2 ? 1.25 : 1)
     };
   });
+  room.nextSpawnAt = Date.now();
+}
+
+function releaseQueuedSpiders(room, now) {
+  if (!room.spawnQueue.length || room.spiders.length >= maxActiveSpiders || now < room.nextSpawnAt) return;
+  room.spiders.push(room.spawnQueue.shift());
+  room.nextSpawnAt = now + (room.wave === 3 ? 0 : spiderSpawnInterval);
 }
 
 function snapshot(room) {
@@ -74,6 +84,7 @@ function snapshot(room) {
 
 function startRoom(room) {
   room.started = true;
+  room.defeated = new Set();
   room.seed = crypto.randomInt(1, 2147483647);
   room.wave = 1;
   room.time = waveDuration;
@@ -81,11 +92,14 @@ function startRoom(room) {
   room.kills = 0;
   spawnWave(room);
   broadcast(room, { type: 'game-start', seed: room.seed, ...roomInfo(room) });
+  releaseQueuedSpiders(room, Date.now());
   broadcast(room, snapshot(room));
 }
 
 function tickRoom(room) {
   if (!room.started) return;
+  const now = Date.now();
+  releaseQueuedSpiders(room, now);
   room.time -= 0.1;
   for (const spider of room.spiders) {
     if (spider.type === 'boss') {
@@ -113,7 +127,7 @@ function tickRoom(room) {
     room.started = false;
     return broadcast(room, { type: 'game-over', won: false, score: room.score });
   }
-  if (!room.spiders.length) {
+  if (!room.spiders.length && !room.spawnQueue.length) {
     if (room.wave >= 3) {
       room.started = false;
       return broadcast(room, { type: 'game-over', won: true, score: room.score });
@@ -179,7 +193,18 @@ serverSocket.on('connection', socket => {
 
     const room = socket.room;
     if (!room || !player) return send(socket, { type: 'error', message: 'Join a room first.' });
-    if (message.type === 'ready') {
+    if (message.type === 'restart') {
+      if (room.players.length < 2) return send(socket, { type: 'error', message: 'Waiting for another hunter.' });
+      if (!room.started) startRoom(room);
+      else send(socket, { type: 'error', message: 'The other hunter is still playing.' });
+    } else if (message.type === 'defeated') {
+      room.defeated ??= new Set();
+      room.defeated.add(player.id);
+      if (room.defeated.size >= room.players.length) {
+        room.started = false;
+        broadcast(room, { type: 'game-over', won: false, score: room.score });
+      }
+    } else if (message.type === 'ready') {
       player.ready = Boolean(message.ready);
       broadcast(room, { type: 'lobby-update', ...roomInfo(room), ready: room.players.map(p => ({ name: p.name, ready: Boolean(p.ready) })) });
     } else if (message.type === 'shot') {
